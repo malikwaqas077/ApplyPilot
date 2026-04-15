@@ -1,0 +1,606 @@
+=== PROJECT: ApplyPilot ===
+=== Tagline: "Put your job applications on autopilot." ===
+
+Full-stack web application where an AI agent (Claude) only needs ONE public API URL
+to get everything it needs at runtime. No copy-paste. No giant prompts.
+Claude calls GET /api/claude-context, reads everything live, and starts working.
+
+=== CREDENTIALS & SERVICES (ALL PRE-CONFIGURED) ===
+
+PROJECT NAME: applypilot
+
+DATABASE (Neon.tech — already created):
+  Provider:         Neon.tech (PostgreSQL, serverless)
+  Project name:     projectapplypilot
+  DATABASE_URL:     postgresql://neondb_owner:npg_2uSz1PgDBbtX@ep-soft-base-ab0celm2-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+  Region:           eu-west-2 (London)
+  Action needed:    None — just use this string in .env, run prisma migrate
+
+FRONTEND DEPLOYMENT (Vercel — already logged in):
+  Provider:         Vercel
+  CLI:              Already authenticated (vercel login done)
+  Deploy command:   cd frontend && vercel --prod
+  Root directory:   frontend/
+  Build command:    npm run build
+  Output dir:       dist
+  Action needed:    Just run `vercel --prod` from frontend/ folder
+
+BACKEND DEPLOYMENT (Railway — already logged in):
+  Provider:         Railway.app
+  CLI:              Already authenticated (railway login done)
+  Deploy commands:
+    cd backend
+    railway init        ← creates new Railway project called "applypilot-backend"
+    railway up          ← deploys backend
+    railway variables set DATABASE_URL="postgresql://neondb_owner:npg_2uSz1PgDBbtX@ep-soft-base-ab0celm2-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    railway variables set JWT_SECRET="applypilot-jwt-secret-change-in-dashboard"
+    railway variables set PORT="3001"
+    railway variables set NODE_ENV="production"
+  Action needed:    Run these commands in order — Railway CLI is ready
+
+=== TECH STACK ===
+
+Frontend:   React + TypeScript + Vite + Tailwind CSS + React Router v6 + Axios
+Backend:    Node.js + Express + TypeScript + Prisma ORM + JWT auth
+Database:   PostgreSQL on Neon.tech (connection string above)
+Deploy FE:  Vercel (CLI ready)
+Deploy BE:  Railway (CLI ready)
+
+=== MONOREPO STRUCTURE ===
+
+applypilot/
+├── frontend/
+│   ├── src/
+│   │   ├── pages/
+│   │   │   ├── Login.tsx
+│   │   │   ├── Dashboard.tsx
+│   │   │   ├── Profile.tsx
+│   │   │   ├── CVEditor.tsx
+│   │   │   ├── Referees.tsx
+│   │   │   ├── Applications.tsx
+│   │   │   ├── Instructions.tsx
+│   │   │   └── Settings.tsx
+│   │   ├── components/
+│   │   │   ├── Navbar.tsx
+│   │   │   ├── Sidebar.tsx
+│   │   │   ├── Modal.tsx
+│   │   │   ├── Toast.tsx
+│   │   │   ├── StatusBadge.tsx
+│   │   │   └── FieldGroup.tsx
+│   │   ├── api/
+│   │   │   ├── client.ts
+│   │   │   ├── profile.ts
+│   │   │   ├── referees.ts
+│   │   │   ├── jobs.ts
+│   │   │   ├── instructions.ts
+│   │   │   └── claudeContext.ts
+│   │   ├── context/
+│   │   │   └── AuthContext.tsx
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── .env
+│   ├── .env.example
+│   ├── tailwind.config.js
+│   ├── vite.config.ts
+│   └── package.json
+│
+├── backend/
+│   ├── src/
+│   │   ├── routes/
+│   │   │   ├── auth.ts
+│   │   │   ├── profile.ts
+│   │   │   ├── referees.ts
+│   │   │   ├── jobs.ts
+│   │   │   ├── instructions.ts
+│   │   │   ├── settings.ts
+│   │   │   └── claudeContext.ts
+│   │   ├── middleware/
+│   │   │   └── auth.ts
+│   │   └── server.ts
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   └── seed.ts
+│   ├── .env
+│   ├── .env.example
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── .gitignore
+├── railway.json
+└── README.md
+
+=== BACKEND .env (create this file exactly) ===
+
+DATABASE_URL="postgresql://neondb_owner:npg_2uSz1PgDBbtX@ep-soft-base-ab0celm2-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+JWT_SECRET="applypilot-jwt-secret-change-this"
+PORT=3001
+NODE_ENV=development
+CORS_ORIGIN="http://localhost:5173"
+
+=== FRONTEND .env (create this file exactly) ===
+
+VITE_API_URL="http://localhost:3001"
+
+=== FRONTEND .env.production (create this file — updated after Railway deploy) ===
+
+VITE_API_URL="https://YOUR_RAILWAY_URL.railway.app"
+
+=== DATABASE SCHEMA (prisma/schema.prisma) ===
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model CandidateProfile {
+  id                    Int      @id @default(autoincrement())
+  title                 String?
+  firstName             String?
+  lastName              String?
+  email                 String?
+  phone                 String?
+  addressLine1          String?
+  addressLine2          String?
+  city                  String?
+  county                String?
+  postcode              String?
+  country               String?
+  dob                   String?
+  gender                String?
+  genderSameAsBirth     Boolean? @default(true)
+  nationality           String?
+  maritalStatus         String?
+  sexualOrientation     String?
+  religion              String?
+  ethnicity             String?
+  niNumber              String?
+  disability            Boolean? @default(false)
+  rightToWork           String?
+  requiresSponsorship   Boolean? @default(false)
+  cvJson                String?  @db.Text
+  updatedAt             DateTime @updatedAt
+}
+
+model Referee {
+  id            Int      @id @default(autoincrement())
+  order         Int      @default(1)
+  title         String?
+  name          String?
+  jobTitle      String?
+  organisation  String?
+  email         String?
+  phone         String?
+  addressLine1  String?
+  addressLine2  String?
+  city          String?
+  postcode      String?
+  country       String?
+  updatedAt     DateTime @updatedAt
+}
+
+model AppliedJob {
+  id              Int       @id @default(autoincrement())
+  university      String?
+  jobTitle        String?
+  partnerCompany  String?
+  portalUrl       String?
+  vacancyId       String?
+  appRefNumber    String?
+  submittedDate   DateTime?
+  closingDate     DateTime?
+  salary          String?
+  duration        String?
+  notes           String?
+  status          String    @default("submitted")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Instruction {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  label     String
+  hint      String?
+  content   String?  @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model AppSetting {
+  id        Int    @id @default(autoincrement())
+  key       String @unique
+  value     String? @db.Text
+}
+
+=== SEED FILE (prisma/seed.ts) ===
+
+// Seeds blank structure only — user fills all data via UI
+// Run with: npx prisma db seed
+
+import { PrismaClient } from '@prisma/client'
+import bcrypt from 'bcryptjs'
+
+const prisma = new PrismaClient()
+
+async function main() {
+  // 1. Blank candidate profile
+  await prisma.candidateProfile.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1 }
+  })
+
+  // 2. Two blank referee slots
+  for (const order of [1, 2]) {
+    await prisma.referee.upsert({
+      where: { id: order },
+      update: {},
+      create: { id: order, order }
+    })
+  }
+
+  // 3. Instruction blocks
+  const instructions = [
+    {
+      key: 'loginRule',
+      label: 'Login Rule for Claude',
+      hint: 'Tell Claude what to do when it sees a pre-filled login form on a job portal'
+    },
+    {
+      key: 'cvTailoringRule',
+      label: 'CV Tailoring Instructions',
+      hint: 'How Claude should tailor the CV JSON for each specific job before applying'
+    },
+    {
+      key: 'workflowSteps',
+      label: 'Workflow Steps',
+      hint: 'Step-by-step process Claude should follow for each job application'
+    },
+    {
+      key: 'rightToWork',
+      label: 'Right to Work Statement',
+      hint: 'What Claude should write when a job portal asks about right to work / visa status'
+    },
+    {
+      key: 'jobSearchCriteria',
+      label: 'Job Search Criteria',
+      hint: 'Keywords, filters and job sites Claude should search. e.g. "Search jobs.ac.uk for KTP Associate, AI Engineer, Data Science"'
+    },
+    {
+      key: 'generalNotes',
+      label: 'General Notes for Claude',
+      hint: 'Any portal-specific quirks, special instructions, or extra context for Claude'
+    }
+  ]
+
+  for (const instr of instructions) {
+    await prisma.instruction.upsert({
+      where: { key: instr.key },
+      update: {},
+      create: instr
+    })
+  }
+
+  // 4. Admin credentials
+  const hash = await bcrypt.hash('changeme123', 10)
+  await prisma.appSetting.upsert({
+    where: { key: 'adminUsername' },
+    update: {},
+    create: { key: 'adminUsername', value: 'admin' }
+  })
+  await prisma.appSetting.upsert({
+    where: { key: 'adminPasswordHash' },
+    update: {},
+    create: { key: 'adminPasswordHash', value: hash }
+  })
+
+  // 5. Placeholder for Claude context URL (updated after deploy)
+  await prisma.appSetting.upsert({
+    where: { key: 'claudeContextUrl' },
+    update: {},
+    create: { key: 'claudeContextUrl', value: '' }
+  })
+
+  console.log('Seed complete.')
+}
+
+main().catch(console.error).finally(() => prisma.$disconnect())
+
+=== BACKEND: claudeContext.ts route (THE KEY ROUTE) ===
+
+// GET /api/claude-context — PUBLIC, no auth required
+// Claude calls this URL at the start of every session
+
+router.get('/claude-context', async (req, res) => {
+  const [profile, referees, jobs, instructions] = await Promise.all([
+    prisma.candidateProfile.findFirst(),
+    prisma.referee.findMany({ orderBy: { order: 'asc' } }),
+    prisma.appliedJob.findMany({ orderBy: { submittedDate: 'desc' } }),
+    prisma.instruction.findMany()
+  ])
+
+  const instrMap = Object.fromEntries(
+    instructions.map(i => [i.key, i.content ?? ''])
+  )
+
+  const formatAddress = (obj: any) =>
+    [obj.addressLine1, obj.addressLine2, obj.city, obj.county, obj.postcode, obj.country]
+      .filter(Boolean).join(', ')
+
+  res.json({
+    fetchedAt: new Date().toISOString(),
+    candidate: profile ? {
+      fullName: [profile.title, profile.firstName, profile.lastName].filter(Boolean).join(' '),
+      email: profile.email,
+      phone: profile.phone,
+      address: formatAddress(profile),
+      dob: profile.dob,
+      gender: profile.gender,
+      genderSameAsBirth: profile.genderSameAsBirth,
+      nationality: profile.nationality,
+      maritalStatus: profile.maritalStatus,
+      sexualOrientation: profile.sexualOrientation,
+      religion: profile.religion,
+      ethnicity: profile.ethnicity,
+      niNumber: profile.niNumber,
+      disability: profile.disability,
+      rightToWork: profile.rightToWork,
+      requiresSponsorship: profile.requiresSponsorship
+    } : null,
+    cvJson: profile?.cvJson ?? null,
+    referees: referees.map(r => ({
+      order: r.order,
+      name: [r.title, r.name].filter(Boolean).join(' '),
+      jobTitle: r.jobTitle,
+      organisation: r.organisation,
+      email: r.email,
+      phone: r.phone,
+      address: formatAddress(r)
+    })),
+    appliedJobs: jobs.map(j => ({
+      university: j.university,
+      jobTitle: j.jobTitle,
+      partnerCompany: j.partnerCompany,
+      portalUrl: j.portalUrl,
+      vacancyId: j.vacancyId,
+      appRefNumber: j.appRefNumber,
+      submittedDate: j.submittedDate,
+      status: j.status
+    })),
+    instructions: instrMap
+  })
+})
+
+=== CORS CONFIGURATION (server.ts) ===
+
+// All routes — allow frontend origin
+app.use(cors({
+  origin: [
+    process.env.CORS_ORIGIN || 'http://localhost:5173',
+    'http://localhost:5173'
+  ],
+  credentials: true
+}))
+
+// /api/claude-context specifically — allow ALL origins (Claude needs to call this)
+app.use('/api/claude-context', cors({ origin: '*' }))
+
+=== FRONTEND PAGES ===
+
+1. /login
+   - Username + password form
+   - POST /api/auth/login → store JWT in localStorage
+   - Redirect to /dashboard on success
+
+2. /dashboard
+   - Hero box with Claude Context URL displayed prominently
+   - "Copy URL" button (copies URL to clipboard, shows "Copied!" toast)
+   - "Test Live Data" button → calls /api/claude-context and shows JSON in modal
+   - Instruction box showing exactly what to paste into Claude:
+     ┌─────────────────────────────────────────────────────────┐
+     │ Paste this into a new Claude conversation:              │
+     │                                                         │
+     │ Fetch my job application context from                   │
+     │ https://YOUR_URL/api/claude-context                     │
+     │ and begin searching for new KTP jobs to apply for.      │
+     └─────────────────────────────────────────────────────────┘
+   - Stats cards: Total Applied | Submitted | Interview | Offer | Rejected
+   - Recent Applications table (last 5 rows)
+
+3. /profile
+   Editable form. All fields nullable. Fields:
+   - Title (select: Mr/Mrs/Ms/Dr/Prof/Other)
+   - First Name, Last Name
+   - Email, Phone
+   - Address Line 1, Address Line 2, City, County, Postcode, Country
+   - Date of Birth (date input)
+   - Gender (select: Male/Female/Non-binary/Prefer not to say/Other)
+   - Gender same as birth (Yes/No radio)
+   - Nationality (text)
+   - Marital Status (select: Single/Married/Civil Partnership/Divorced/Widowed/Prefer not to say)
+   - Sexual Orientation (select: Heterosexual/Gay or Lesbian/Bisexual/Prefer not to say/Other)
+   - Religion (select: Muslim/Christian/Hindu/Sikh/Jewish/Buddhist/No religion/Prefer not to say/Other)
+   - Ethnicity (select with full UK census options grouped by category)
+   - National Insurance Number (text)
+   - Disability (toggle: Yes/No)
+   - Right to Work (text: e.g. "Skilled Worker Visa")
+   - Requires Sponsorship (toggle: Yes/No)
+   - Save button → PUT /api/profile
+   - "Last saved: [timestamp]" shown after save
+
+4. /cv-editor
+   - Full-height JSON code editor (use CodeMirror 6 or react-simple-code-editor)
+   - JSON syntax highlighting
+   - "Validate JSON" button → parse and show success or error with line number
+   - Character count display
+   - "Save CV" button → PUT /api/profile (saves cvJson field only)
+   - "Open Smart Resume Builder" button → window.open('https://smart-resume-builder-fy3u.vercel.app')
+   - "Last saved: [timestamp]"
+
+5. /referees
+   - Two cards: "Primary Referee" and "Secondary Referee"
+   - Each card has fields: Title, Full Name, Job Title, Organisation, Email, Phone,
+     Address Line 1, Address Line 2, City, Postcode, Country
+   - Save button per card → PUT /api/referees/:id
+   - "+ Add Referee" if a slot is empty
+
+6. /applications
+   Sortable/filterable table with columns:
+   University | Job Title | Partner Company | App Ref | Portal URL | Vacancy ID |
+   Submitted | Closing Date | Salary | Duration | Status | Notes | Actions
+
+   Status badges (coloured pills):
+   - submitted  → blue
+   - interview  → yellow/amber
+   - offer      → green
+   - rejected   → red
+
+   Toolbar: "+ Add Application" button | Search input | Status filter dropdown
+
+   Add/Edit modal form with all fields:
+   - University (text)
+   - Job Title (text)
+   - Partner Company (text)
+   - Portal URL (text)
+   - Vacancy ID (text)
+   - App Reference Number (text)
+   - Submitted Date (date input)
+   - Closing Date (date input)
+   - Salary (text)
+   - Duration (text, e.g. "30 months")
+   - Status (select: submitted/interview/offer/rejected)
+   - Notes (textarea)
+
+   Delete button with "Are you sure?" confirmation dialog.
+
+7. /instructions
+   One card per instruction key. Each card has:
+   - Label as heading (e.g. "Login Rule for Claude")
+   - Hint text in grey below heading
+   - Auto-resizing textarea for content
+   - "Save" button → PUT /api/instructions/:key
+   - "Last saved: [timestamp]"
+
+   Six instruction cards:
+   a) Login Rule
+   b) CV Tailoring Instructions
+   c) Workflow Steps
+   d) Right to Work Statement
+   e) Job Search Criteria
+   f) General Notes for Claude
+
+8. /settings
+   - Current Claude Context URL (read-only display)
+   - Change Password form (old password + new password + confirm)
+   - "Save Password" → PUT /api/settings/password
+
+=== NAVIGATION (Sidebar) ===
+
+Sidebar links:
+- 🏠 Dashboard        /dashboard
+- 👤 My Profile       /profile
+- 📄 CV Editor        /cv-editor
+- 👥 Referees         /referees
+- 📋 Applications     /applications
+- 📝 Instructions     /instructions
+- ⚙️  Settings        /settings
+- 🚪 Logout
+
+=== RAILWAY DEPLOYMENT (railway.json) ===
+
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS"
+  },
+  "deploy": {
+    "startCommand": "cd backend && node dist/server.js",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 10
+  }
+}
+
+=== PACKAGE.JSON ROOT SCRIPTS ===
+
+{
+  "scripts": {
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "db:migrate": "cd backend && npx prisma migrate dev",
+    "db:seed": "cd backend && npx prisma db seed",
+    "db:studio": "cd backend && npx prisma studio",
+    "deploy:frontend": "cd frontend && vercel --prod",
+    "deploy:backend": "cd backend && railway up"
+  }
+}
+
+=== COMPLETE DEPLOYMENT SEQUENCE (run in order, no decisions needed) ===
+
+STEP 1 — Install dependencies:
+  npm install -g concurrently
+  cd backend && npm install
+  cd ../frontend && npm install
+  cd ..
+
+STEP 2 — Set up database:
+  cd backend
+  npx prisma generate
+  npx prisma migrate dev --name init
+  npx prisma db seed
+  cd ..
+
+STEP 3 — Test locally:
+  npm run dev
+  → Backend:  http://localhost:3001
+  → Frontend: http://localhost:5173
+  → Test:     http://localhost:3001/api/claude-context (should return JSON)
+  → Login at: http://localhost:5173/login with admin / changeme123
+
+STEP 4 — Deploy backend to Railway:
+  cd backend
+  npm run build
+  railway init --name applypilot-backend
+  railway up
+  railway variables set DATABASE_URL="postgresql://neondb_owner:npg_2uSz1PgDBbtX@ep-soft-base-ab0celm2-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+  railway variables set JWT_SECRET="applypilot-jwt-secret-change-this"
+  railway variables set PORT="3001"
+  railway variables set NODE_ENV="production"
+  railway variables set CORS_ORIGIN="https://applypilot.vercel.app"
+  → Copy the Railway URL (e.g. https://applypilot-backend-production.up.railway.app)
+  cd ..
+
+STEP 5 — Deploy frontend to Vercel:
+  → Update frontend/.env.production:
+     VITE_API_URL="https://applypilot-backend-production.up.railway.app"
+  cd frontend
+  npm run build
+  vercel --prod --yes
+  → Copy the Vercel URL (e.g. https://applypilot.vercel.app)
+  cd ..
+
+STEP 6 — Update CORS on Railway:
+  cd backend
+  railway variables set CORS_ORIGIN="https://applypilot.vercel.app"
+  railway up
+  cd ..
+
+STEP 7 — Verify everything:
+  → Open: https://applypilot.vercel.app
+  → Login: admin / changeme123
+  → Dashboard shows Claude Context URL
+  → Click "Test Live Data" → should return JSON with empty fields
+  → Fill in profile, referees, instructions via the UI
+  → Test URL: https://applypilot-backend-production.up.railway.app/api/claude-context
+
+STEP 8 — Give Claude this single line to start any session:
+  "Fetch my job application context from
+   https://applypilot-backend-production.up.railway.app/api/claude-context
+   and begin searching for new KTP jobs to apply for."
+
+=== END OF SPEC ===

@@ -1,0 +1,32 @@
+node_modules/
+dist/
+build/
+.next/
+.cache/
+
+# Env
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Build artifacts
+backend/dist/
+frontend/dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Vercel/Railway
+.vercel/
+.railway/
